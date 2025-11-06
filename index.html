@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>你的“拖延症”到了第几期？</title>
+    <style>
+        :root {
+            --primary-color: #FFC107; /* 警告黄 */
+            --background-color: #FFFDE7; /* 极淡黄背景 */
+            --card-color: #ffffff;
+            --text-color: #333;
+            --muted-color: #777;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        #quiz-container {
+            background-color: var(--card-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+            width: 100%;
+            max-width: 500px;
+            overflow: hidden;
+            text-align: center;
+        }
+        
+        /* 版块的 padding */
+        .quiz-page {
+            padding: 25px 30px;
+        }
+
+        #quiz-header h1 {
+            font-size: 1.5em; margin: 0 0 10px 0; color: var(--text-color);
+        }
+        #quiz-header p {
+            font-size: 1em; color: var(--muted-color); margin: 0; line-height: 1.5;
+        }
+        #start-btn {
+            background-color: var(--primary-color);
+            color: #fff; border: none; border-radius: 8px;
+            padding: 12px 30px; font-size: 1.1em; font-weight: 600;
+            margin-top: 20px; cursor: pointer; transition: opacity 0.2s;
+        }
+        #start-btn:hover { opacity: 0.9; }
+
+        #quiz-body { text-align: left; }
+        #question-text {
+            font-size: 1.2em; font-weight: 600; margin-bottom: 20px;
+            line-height: 1.5; color: var(--text-color);
+        }
+        .option-btn {
+            display: block; width: 100%; background-color: #f0f0f0;
+            border: 2px solid #eee; border-radius: 8px;
+            padding: 15px; margin-bottom: 10px; font-size: 1em;
+            text-align: left; cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s; color: #444;
+        }
+        .option-btn:hover { background-color: #e9e9e9; border-color: var(--primary-color); }
+        .option-btn:active { transform: scale(0.98); }
+        
+        #quiz-result { text-align: left; }
+        #result-title {
+            color: var(--primary-color); font-size: 1.6em; font-weight: 700;
+            margin-bottom: 15px; text-align: center;
+        }
+        #result-text {
+            font-size: 1.05em; line-height: 1.7; color: var(--text-color);
+        }
+        #result-text strong { color: var(--text-color); font-weight: 600; }
+        #result-text .counsel {
+            margin-top: 20px; padding: 15px; background-color: #f9f9f9;
+            border-left: 4px solid var(--primary-color); display: block;
+        }
+
+        /* * 【BUG修复关键】
+         * .hidden 类将彻底隐藏版块
+         */
+        .hidden {
+            display: none !important; 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="quiz-container">
+        
+        <div id="quiz-header" class="quiz-page">
+            <h1 id="quiz-title"></h1>
+            <p id="quiz-description"></p>
+            <button id="start-btn">开始测试</button>
+        </div>
+
+        <div id="quiz-body" class="quiz-page hidden">
+            <div id="question-text"></div>
+            <div id="options-container"></div>
+        </div>
+
+        <div id="quiz-result" class="quiz-page hidden">
+            <h2 id="result-title"></h2>
+            <div id="result-text"></div> </div>
+
+    </div>
+
+    <script>
+        // ==========================================================
+        // 【JSON 数据区】
+        // * 计分规则：每题 1/5/10分 (1=不拖延, 5=中度, 10=重度)
+        // * 题目数量：25 题
+        // * 总分范围：最低 25 分 (25*1), 最高 250 分 (25*10)
+        // * 结果区间：[25-80], [81-170], [171-250]
+        // ==========================================================
+        const quizData = {
+            "title": "你的“拖延症”到了第几期？",
+            "description": "（25题专业版）测测你的行动力指数，看看你是不是拖延症晚期患者。",
+            "questions": [
+                { "q": "当接到一个困难且重要的任务时，你的第一反应是？", "options": [ {"text": "立刻规划并开始执行", "score": 1}, {"text": "先做点简单的小事，热热身", "score": 5}, {"text": "先刷会手机/看剧，假装它不存在", "score": 10} ] },
+                { "q": "面对“明天必须完成”的工作，你今晚的态度是？", "options": [ {"text": "今晚一定做完，不留隔夜仇", "score": 1}, {"text": "先睡，明天早点起来做", "score": 5}, {"text": "“截止日就是第一生产力”，今晚是狂欢夜", "score": 10} ] },
+                { "q": "你的“待办事项”清单通常？", "options": [ {"text": "清晰、简短，且当日完成", "score": 1}, {"text": "写了很多，但总有几项完不成", "score": 5}, {"text": "清单？那是什么？全靠脑子记", "score": 10} ] },
+                { "q": "你有多频繁地会因为“小事”（如回微信、洗碗）而中断“大事”（如工作）？", "options": [ {"text": "很少，专注力很高", "score": 1}, {"text": "有时会，但能拉回来", "score": 5}, {"text": "非常频繁，基本无法连续工作30分钟", "score": 10} ] },
+                { "q": "“五分钟后我就开始”... 这句话之后，你通常？", "options": [ {"text": "真的五分钟后就开始了", "score": 1}, {"text": "变成了三十分钟后开始", "score": 5}, {"text": "变成了两个小时后，或者...明天", "score": 10} ] },
+                { "q": "你需要回复一封重要的邮件，你会？", "options": [ {"text": "立刻回复", "score": 1}, {"text": "打好草稿，但过几个小时再发", "score": 5}, {"text": "“已读”，但就是不想回，拖几天", "score": 10} ] },
+                { "q": "计划好的“明天开始健身/学习”？", "options": [ {"text": "通常都能做到", "score": 1}, {"text": "“明天”复“明天”，但总会开始", "score": 5}, {"text": "“明天”永远不会到来", "score": 10} ] },
+                { "q": "面对家务（如洗碗、倒垃圾）？", "options": [ {"text": "立刻做完", "score": 1}, {"text": "堆积一下，攒到周末做", "score": 5}, {"text": "堆到不能再堆了才做", "score": 10} ] },
+                { "q": "你的手机“屏幕使用时间”？", "options": [ {"text": "很短，我能控制自己", "score": 1}, {"text": "有时会刷很久，但能停下", "score": 5}, {"text": "一刷就停不下来，直到半夜", "score": 10} ] },
+                { "q": "当别人请求你帮忙，但你并不想时？", "options": [ {"text": "立刻礼貌地拒绝", "score": 1}, {"text": "犹豫很久，最后还是答应了", "score": 5}, {"text_content": "嘴上答应了，但心里希望对方忘了", "score": 10} ] },
+                { "q": "你对“完美主义”的态度是？", "options": [ {"text": "“完成”比“完美”重要", "score": 1}, {"text": "希望能做到完美，但会妥协", "score": 5}, {"text": "如果不能完美，我宁愿不做", "score": 10} ] },
+                { "q": "你的闹钟响了，你会？", "options": [ {"text": "立刻起床", "score": 1}, {"text": "按“再睡5分钟”，通常只按一次", "score": 5}, {"text": "按N次，直到最后一刻才惊醒", "score": 10} ] },
+                { "q": "你通常如何处理简单但无聊的任务（如报销）？", "options": [ {"text": "集中时间，一次性搞定", "score": 1}, {"text": "穿插在有趣的工作中做", "score": 5}, {"text": "能拖就拖，直到被催", "score": 10} ] },
+                { "q": "你对“失败”的看法是？", "options": [ {"text": "很正常，是学习的机会", "score": 1}, {"text": "很沮丧，但会恢复", "score": 5}, {"text": "极度恐惧，会尽量避免可能失败的事", "score": 10} ] },
+                { "q": "你的工作台/书桌通常是？", "options": [ {"text": "干净整洁，井井有条", "score": 1}, {"text": "“混乱中的秩序”", "score": 5}, {"text": "“灾难现场”，要用时才找东西", "score": 10} ] },
+                { "q": "当开始一项新爱好时，你通常？", "options": [ {"text": "制定计划，坚持下去", "score": 1}, {"text": "三分钟热度，但学到了一些", "score": 5}, {"text": "买齐了装备，然后...就没有然后了", "score": 10} ] },
+                { "q": "你是否经常觉得“时间不够用”？", "options": [ {"text": "很少，我的时间很充裕", "score": 1}, {"text": "有时会，尤其在忙的时候", "score": 5}, {"text": "几乎每天！总是在追赶时间", "score": 10} ] },
+                { "q": "你打开一个视频APP，本想查资料，结果？", "options": [ {"text": "查完资料就关了", "score": 1}, {"text": "查完资料，顺便看了10分钟推荐", "score": 5}, {"text": "1小时后...“我刚才要干嘛来着？”", "score": 10} ] },
+                { "q": "“我状态不好，等我状态好了再开始”...你是否经常这样想？", "options": [ {"text": "很少，状态是干出来的", "score": 1}, {"text": "有时会，但知道这是借口", "score": 5}, {"text": "经常！并且真的在等“状态”", "score": 10} ] },
+                { "q": "你多久清理一次手机相册/电脑文件？", "options": [ {"text": "定期清理，分类明确", "score": 1}, {"text": "容量满了才清理", "score": 5}, {"text": "从不清理，任其混乱", "score": 10} ] },
+                { "q": "你因为拖延而错过“早鸟票”或“优惠”的频率？", "options": [ {"text": "几乎没有", "score": 1}, {"text": "有过一两次", "score": 5}, {"text": "经常...最后总买全价票", "score": 10} ] },
+                { "q": "你设置“任务提醒”的目的是？", "options": [ {"text": "提醒我按时开始", "score": 1}, {"text": "提醒我“该焦虑了”", "score": 5}, {"text": "提醒我“该把提醒推迟了”", "score": 10} ] },
+                { "q": "当一个任务看起来太庞大时，你会？", "options": [ {"text": "立刻分解它，从第一步做起", "score": 1}, {"text": "先愣住，花很长时间来规划", "score": 5}, {"text": "直接放弃，去做别的事", "score": 10} ] },
+                { "q": "你对“无聊”的忍受度？", "options": [ {"text": "能忍受，有时享受放空", "score": 1}, {"text": "有点难受，会找点事做", "score": 5}, {"text": "极度恐惧，必须立刻用信息填满", "score": 10} ] },
+                { "q": "你是否经常对自己说“我就玩最后一把游戏/看最后一个视频”？", "options": [ {"text": "很少，能说到做到", "score": 1}, {"text": "有时，但“最后一个”通常是三个", "score": 5}, {"text": "每天！“最后一个”约等于“再来一小时”", "score": 10} ] }
+            ],
+            "results": [
+                {
+                    "range": [25, 80], // 低分区间 (25题版)
+                    "title": "【行动巨人】自律之王",
+                    "text": "<strong>(A) 你的标签：行动巨人 (The Doer)</strong><br><br>" +
+                            "<strong>(B) 你的解析：</strong>(共情) 对你而言，“今日事，今日毕”不仅是口号，更是本能。你几乎没有拖延的烦恼，拥有超强的执行力和自律能力。(洞察) 你深知“开始”是解决一切问题的关键，并且享受那种任务被逐一划掉的“掌控感”。(专属感) 你的大脑似乎天生就能屏蔽掉那些“等一下再做”的诱惑，并且能高效地在不同任务间切换。<br><br>" +
+                            "<span class='counsel'><strong>(C) 给你的建议：</strong>(积极重构) 你的挑战不是拖延，而是“过度紧绷”。你可能需要防止“效率成瘾”带来的倦怠。"+
+                            "<br>1. <strong>“计划性留白” (Hook):</strong> 在你的日程表中，像安排会议一样，安排“什么都不做”的放空时间。"+
+                            "<br>2. <strong>“80分主义” (Hook):</strong> 允许自己某些非核心任务只做到80分。对你而言，有时“完成”比“完美”更重要。</span>"
+                },
+                {
+                    "range": [81, 170], // 中分区间 (25题版)
+                    "title": "【间歇性“完美主义”踌躇者】",
+                    "text": "<strong>(A) 你的标签：间歇性踌躇 (The Hesitator)</strong><br><br>" +
+                            "<strong>(B) 你的解析：</strong>(共情) 你是那种“万事开头难”的典型。你总是在“想做”和“想再准备一下”之间反复横跳。(积极重构) 这**不是因为你懒**，而是因为你潜意识里希望“一旦开始，就要做到最好”，这份期望压垮了你的启动力。(洞察) 你的焦虑，往往来自于“准备阶段”。你花大量时间思考“怎么做”，却在“去做”的那一刻卡住了。你会在截止日前完成任务，但过程总是伴随着焦虑和自我责备。<br><br>" +
+                            "<span class='counsel'><strong>(C) 给你的建议：</strong>你不需要“克服”它，你只需要“哄骗”你的大脑。"+
+                            "<br>1. <strong>“5分钟启动”法则 (Hook):</strong> 面对那个最难的任务，告诉自己：“我只做5分钟，5分钟后我就去玩”。90%的情况下，你不会停下来。"+
+                            "<br>2. <strong>“最丑第一稿”法则 (Hook):</strong> 如果是写作或创意类工作，告诉自己：“我的目标就是先写出一个‘最烂’的版本”。这会彻底打消你对“完美”的恐惧。</span>"
+                },
+                {
+                    "range": [171, 250], // 高分区间 (25题版)
+                    "title": "【资深“截止日”战士】",
+                    "text": "<strong>(A) 你的标签：资深“截止日”战士 (The Deadline Warrior)</strong><br><br>" +
+                            "<strong>(B) 你的解析：</strong>(共情+重构) 你的拖延，很可能并非源于‘懒’，而是源于对‘不够完美’和‘失败’的极度恐惧。(洞察) 你的潜意识里有一个声音：“只要我不正式开始，我就不会失败”。你甚至会无意识地把时间拖到最后一刻，这样你就可以用“时间太紧”作为借口，来保护那个“万一尽了全力还不够好”的自己。(专属感) 你享受那种肾上腺素飙升、灵感爆发的“伪高效”状态，但这本质上是一种“上瘾”，让你逃避了前期的规划和执行。<br><br>" +
+                            "<span class='counsel'><strong>(C) 给你的建议：</strong>你的核心是“瓦解恐惧”。"+
+                            "<br>1. <strong>“任务分解法” (Hook):</strong> 别把“写论文”当目标。把“今天写500字”当目标。把巨大的、令人恐惧的任务，分解成一堆“毫无难度的小方块”，然后一个个消灭它们。"+
+                "<br>2. <strong>“环境启动” (Hook):</strong> 不要想“我要开始工作”，而是想“我先把书桌收拾干净”、“我先把电脑打开”。通过改变物理环境来“诱导”自己进入状态。</span>"
+                }
+            ]
+        };
+
+        // ==========================================================
+        // 第 4 部分：【BUG修复】重写的JS逻辑 (无需修改)
+        // ==========================================================
+        
+        // 1. 获取所有版块
+        const quizHeader = document.getElementById('quiz-header');
+        const quizBody = document.getElementById('quiz-body');
+        const quizResult = document.getElementById('quiz-result');
+        
+        // 2. 获取其他元素
+        const titleEl = document.getElementById('quiz-title');
+        const descriptionEl = document.getElementById('quiz-description');
+        const startBtn = document.getElementById('start-btn');
+        const questionTextEl = document.getElementById('question-text');
+        const optionsContainerEl = document.getElementById('options-container');
+        const resultTitleEl = document.getElementById('result-title');
+        const resultTextEl = document.getElementById('result-text');
+
+        // 3. 状态变量
+        let currentQuestionIndex = 0;
+        let totalScore = 0;
+
+        // 4. 【新】页面切换函数
+        function showPage(pageId) {
+            // 隐藏所有页面
+            quizHeader.classList.add('hidden');
+            quizBody.classList.add('hidden');
+            quizResult.classList.add('hidden');
+            
+            // 仅显示指定的页面
+            const pageToShow = document.getElementById(pageId);
+            if(pageToShow) {
+                pageToShow.classList.remove('hidden');
+            }
+        }
+
+        // 5. 启动函数
+        function startQuiz() {
+            // 填充欢迎页
+            titleEl.innerText = quizData.title;
+            descriptionEl.innerText = quizData.description;
+            
+            // 绑定开始按钮
+            startBtn.onclick = () => {
+                currentQuestionIndex = 0;
+                totalScore = 0;
+                showPage('quiz-body'); // 切换到答题页
+                showQuestion();
+            };
+            
+            showPage('quiz-header'); // 默认显示欢迎页
+        }
+
+        // 6. 显示问题
+        function showQuestion() {
+            optionsContainerEl.innerHTML = ''; // 清空上一题选项
+            let currentQuestion = quizData.questions[currentQuestionIndex];
+            // 自动添加题号
+            questionTextEl.innerText = (currentQuestionIndex + 1) + ". " + currentQuestion.q;
+
+            currentQuestion.options.forEach(option => {
+                const button = document.createElement('button');
+                button.innerText = option.text;
+                button.classList.add('option-btn');
+                button.onclick = () => selectOption(option.score);
+                optionsContainerEl.appendChild(button);
+            });
+        }
+
+        // 7. 选择答案
+        function selectOption(score) {
+            totalScore += score;
+            currentQuestionIndex++;
+            if (currentQuestionIndex < quizData.questions.length) {
+                showQuestion(); // 显示下一题
+            } else {
+                showResult(); // 显示结果
+            }
+        }
+
+        // 8. 显示结果
+        function showResult() {
+            let resultFound = false;
+            for (let result of quizData.results) {
+                // 确保分数在区间内
+                if (totalScore >= result.range[0] && totalScore <= result.range[1]) {
+                    resultTitleEl.innerText = result.title;
+                    // 使用 .innerHTML 来渲染文案中的 HTML 标签 (如 <br> 和 <strong>)
+                    resultTextEl.innerHTML = result.text; 
+                    resultFound = true;
+                    break;
+                }
+            }
+            // 兜底，防止分数区间配置错误
+            if (!resultFound) {
+                 resultTitleEl.innerText = "出错了";
+                 resultTextEl.innerHTML = "没有找到对应的分数区间 (" + totalScore + "分)。请检查JSON中的range设置。";
+            }
+            
+            showPage('quiz-result'); // 切换到结果页
+        }
+        
+        // 运行
+        startQuiz();
+    </script>
+
+</body>
+</html>
